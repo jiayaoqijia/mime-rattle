@@ -1,0 +1,15 @@
+{
+  "name": "mime-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Parse and render parameter-free media types with a checked round trip in Rattle.",
+  "plugins": [
+    {
+      "name": "mime-rattle",
+      "source": "./",
+      "description": "Parse and render parameter-free media types with a checked round trip in Rattle."
+    }
+  ]
+}

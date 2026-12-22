@@ -1,0 +1,45 @@
+-- Copyright 2026 The mime-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use
+    Some, [], false, true, refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from Rattle.mime.specs use
+    Bytes, Parts, token, lower, scan, empty, finish, after_type, parse, render
+from std.List use append-nil
+
+-- Case folding preserves component bytes and is idempotent.
+pub closed : (b : ℕ) → token b ≡ true → token (lower b) ≡ true
+closed b ok = grind
+
+pub idempotent : (b : ℕ) → lower (lower b) ≡ lower b
+idempotent b = grind
+
+-- Every normalized component can be read back up to any non-token boundary.
+abbrev pub Stable : Bytes → Type 0
+Stable xs = (ys : Bytes) → scan ys ≡ ([], ys) → scan (xs ++ ys) ≡ (xs, ys)
+
+pub stable : (xs : Bytes) → Stable (scan xs).0
+stable [] ys stop = stop
+stable (b ∷ bs) ys stop =
+    grind (stable bs ys stop, closed b, idempotent b)
+
+pub last : (xs : Bytes) → scan (scan xs).0 ≡ ((scan xs).0, [])
+last xs = grind (stable xs [] refl, append-nil)
+
+pub recover_tail : (t s rest : Bytes) (h : Parts) →
+    empty t ≡ false → empty s ≡ false → Stable t → Stable s →
+    finish t s rest ≡ Some h → parse (render h) ≡ Some h
+recover_tail t s [] h nt ns xt xs ok =
+    grind (xt (47 ∷ s) refl, xs [] refl, append-nil)
+recover_tail t s (b ∷ bs) h nt ns xt xs ok =
+    grind (xt (47 ∷ (s ++ (43 ∷ (scan bs).0))) refl, xs (43 ∷ (scan bs).0) refl, last bs)
+
+pub recover_sub : (t rest : Bytes) (h : Parts) →
+    empty t ≡ false → Stable t → after_type t rest ≡ Some h → parse (render h) ≡ Some h
+recover_sub t [] h nt xt ok = grind
+recover_sub t (b ∷ bs) h nt xt ok =
+    grind (recover_tail t (scan bs).0 (scan bs).1 h nt, stable bs)
+
+pub roundtrip : (xs : Bytes) (h : Parts) →
+    parse xs ≡ Some h → parse (render h) ≡ Some h
+roundtrip xs h ok = grind (recover_sub (scan xs).0 (scan xs).1 h, stable xs)

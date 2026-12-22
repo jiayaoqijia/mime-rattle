@@ -1,0 +1,27 @@
+// Copyright 2026 The mime-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#![targets("x86_64-linux")]
+
+use mime::{parse, Mime};
+ghost { use Rattle.mime.specs as media };
+
+/// Parsing after normalization keeps both success and failure unchanged.
+#[total]
+pub fn normalize_and_reparse(input: &[u8]) -> Option<Mime>
+    ensures { result ≡ media.parse input.now }
+{
+    let original = parse(input)?;
+    parse(&original.essence())
+}
+
+#[unconfined]
+fn main() {
+    let item = normalize_and_reparse(b"Application/Problem+JSON").unwrap();
+    assert!(item.type_() == b"application");
+    assert!(item.subtype() == b"problem");
+    assert!(item.suffix().unwrap() == b"json");
+    assert!(item.essence().as_slice() == b"application/problem+json");
+    assert!(parse(b"text/plain; charset=utf-8").is_none());
+    println!("Checked application/problem+json");
+}

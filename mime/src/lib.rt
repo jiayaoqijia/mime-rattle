@@ -1,0 +1,113 @@
+// Copyright 2026 The mime-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Parameter-free media types with at most one structured suffix.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::marker::Model;
+ghost { from RattleGenerated.Prelude use ◌∷◌ };
+
+#[derive(Drop)]
+pub struct Mime {
+    top: Vec<u8>,
+    sub: Vec<u8>,
+    tail: Vec<u8>,
+}
+
+impl Model for Mime {
+    ghost Value = { specs.Parts };
+    ghost Mime = { λ top sub tail. (top, (sub, tail)) };
+}
+
+#[inline]
+fn token(b: u8) -> bool
+    ensures { result ≡ specs.token b }
+{
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+        || b == 33 || (b >= 35 && b <= 39) || b == 42 || b == 45 || b == 46
+        || (b >= 94 && b <= 96) || b == 124 || b == 126
+}
+
+#[inline]
+fn lower(b: u8) -> u8
+    ensures { result ≡ specs.lower b }
+{
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+#[inline]
+fn split(input: &[u8]) -> (u8, &[u8])
+    requires { 0 < length input.now }
+    ensures { input.now ≡ result.0 ∷ result.1.now }
+{
+    (input[0], input.split_at(1).1)
+}
+
+fn scan(input: &[u8]) -> (Vec<u8>, &[u8])
+    ensures { specs.scan input.now ≡ (result.0, result.1.now) }
+{
+    let mut out = Vec::new();
+    let mut rest = input;
+    'bytes: while !rest.is_empty() {
+        let (b, tail) = split(rest);
+        if !token(b) { break; }
+        out.push(lower(b));
+        rest = tail;
+    }
+    (out, rest)
+}
+
+/// Parse one whole type/subtype or type/subtype+suffix.
+pub fn parse(input: &[u8]) -> Option<Mime>
+    ensures exact { result ≡ specs.parse input.now }
+    ensures roundtrip { (h : specs.Parts) → result ≡ Some h → specs.parse (specs.render h) ≡ Some h }
+{
+    let (top, rest) = scan(input);
+    if top.is_empty() || rest.is_empty() { return None; }
+    let (slash, rest) = split(rest);
+    if slash != b'/' { return None; }
+    let (sub, rest) = scan(rest);
+    if sub.is_empty() { return None; }
+    if rest.is_empty() { return Some(Mime { top, sub, tail: Vec::new() }); }
+    let (plus, rest) = split(rest);
+    if plus != b'+' { return None; }
+    let (tail, rest) = scan(rest);
+    if tail.is_empty() || !rest.is_empty() { return None; }
+    Some(Mime { top, sub, tail })
+}
+
+impl Mime {
+    pub fn type_(&self) -> &[u8]
+        ensures { result.now ≡ self.now.0 }
+    {
+        &self.top
+    }
+
+    pub fn subtype(&self) -> &[u8]
+        ensures { result.now ≡ self.now.1.0 }
+    {
+        &self.sub
+    }
+
+    pub fn suffix(&self) -> Option<&[u8]>
+        ensures absent { result ≡ None ↔ self.now.1.1 ≡ [] }
+        ensures present { (s : _) → result ≡ Some s → s.now ≡ self.now.1.1 }
+    {
+        if self.tail.is_empty() { None } else { Some(&self.tail) }
+    }
+
+    /// Render the normalized media type with its suffix, if present.
+    pub fn essence(&self) -> Vec<u8>
+        ensures { result ≡ specs.render self.now }
+    {
+        let mut out = self.top.as_slice().to_vec();
+        out.push(b'/');
+        out.extend_from_bytes(&self.sub);
+        if !self.tail.is_empty() {
+            out.push(b'+');
+            out.extend_from_bytes(&self.tail);
+        }
+        out
+    }
+}

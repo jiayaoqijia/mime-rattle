@@ -1,0 +1,16 @@
+-- Copyright 2026 The mime-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from std.List use append_assoc, append-nil
+from Rattle.mime.specs.Laws use roundtrip
+from Rattle.mime.crate.needs use parse-returns-then-is_empty-3-clause-roundtrip-goal, parse-returns-clause-roundtrip-goal
+pub ruleset default_tactic = (auto, append_assoc, append-nil, roundtrip)
+
+pub parse-returns-then-is_empty-3-clause-roundtrip {𝓁} : parse-returns-then-is_empty-3-clause-roundtrip-goal {𝓁}
+parse-returns-then-is_empty-3-clause-roundtrip known h ok = roundtrip known.args.input.now h (grind)
+
+pub parse-returns-clause-roundtrip {𝓁} : parse-returns-clause-roundtrip-goal {𝓁}
+parse-returns-clause-roundtrip known h ok = roundtrip known.args.input.now h (grind)

@@ -1,0 +1,15 @@
+-- Copyright 2026 The mime-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.mime.crate.given {𝓁} as ask
+from Rattle.mime.specs use scan as examine
+from RattleGenerated.Prelude use length, ◌≤◌, ◌≡◌, ◌++◌
+
+abbrev pub scan : ask.scan-given
+scan = record {
+    bytes = λ now. (length now.rest.now ≤ length now.input.now)
+        × (examine now.input.now ≡ (now.out ++ (examine now.rest.now).0, (examine now.rest.now).1));
+    bytes-measure = λ now. length now.rest;
+}

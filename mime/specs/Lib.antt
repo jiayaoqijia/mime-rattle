@@ -1,0 +1,52 @@
+-- Copyright 2026 The mime-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+pub mod Laws
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, [], cond, eqb, leb, length, ℕ, ◌&&◌, ◌||◌, ◌++◌, ◌+◌, ◌∷◌
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+-- Type, subtype and optional suffix. The empty suffix means absent.
+abbrev pub Parts : Type 0
+Parts = Bytes × (Bytes × Bytes)
+
+-- RFC 9110 section 5.6.2 tchar, with plus reserved as a delimiter.
+abbrev pub token : ℕ → Bool
+token b = (leb 65 b && leb b 90) || (leb 97 b && leb b 122) || (leb 48 b && leb b 57) ||
+    eqb b 33 || (leb 35 b && leb b 39) || eqb b 42 || eqb b 45 || eqb b 46 ||
+    (leb 94 b && leb b 96) || eqb b 124 || eqb b 126
+
+abbrev pub lower : ℕ → ℕ
+lower b = cond (leb 65 b && leb b 90) (b + 32) b
+
+-- Read a maximal run. Leave the first delimiter, if any, on the right.
+abbrev pub scan : Bytes → Bytes × Bytes
+scan [] = ([], [])
+scan (b ∷ bs) =
+    let p = scan bs in
+    cond (token b) (lower b ∷ p.0, p.1) ([], b ∷ bs)
+
+abbrev pub empty : Bytes → Bool
+empty xs = eqb (length xs) 0
+
+abbrev pub finish : Bytes → Bytes → Bytes → Option Parts
+finish t s [] = Some (t, (s, []))
+finish t s (b ∷ bs) =
+    let p = scan bs in
+    cond (eqb b 43 && empty p.1) (cond (empty p.0) None (Some (t, (s, p.0)))) None
+
+abbrev pub after_type : Bytes → Bytes → Option Parts
+after_type t [] = None
+after_type t (b ∷ bs) =
+    let p = scan bs in
+    cond (eqb b 47) (cond (empty p.0) None (finish t p.0 p.1)) None
+
+abbrev pub parse : Bytes → Option Parts
+parse xs =
+    let p = scan xs in
+    cond (empty p.0) None (after_type p.0 p.1)
+
+abbrev pub render : Parts → Bytes
+render h = h.0 ++ (47 ∷ (h.1.0 ++ cond (empty h.1.1) [] (43 ∷ h.1.1)))
